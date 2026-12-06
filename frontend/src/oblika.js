@@ -18,3 +18,9 @@ export const OCENE = {
   manjse_poskodbe: 'Manjše poškodbe',
   poskodovano: 'Poškodovano',
 }
+// US-08: v teh stanjih lahko član prekliče svojo izposojo (skrbnik tujo samo odobreno)
+export const PREKLICLJIVA_STANJA = ['zahtevana', 'odobrena']
+
+export function lahkoPreklice(izposoja) {
+  return PREKLICLJIVA_STANJA.includes(izposoja?.status)
+}
