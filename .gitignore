@@ -10,3 +10,6 @@ npm-debug.log*
 .vscode/
 coverage/
 backend/public/
+
+# osebne nastavitve agenta (ne v repozitorij)
+.claude/settings.local.json
