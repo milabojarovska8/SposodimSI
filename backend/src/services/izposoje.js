@@ -155,6 +155,44 @@ export async function zavrni(id, skrbnikId, razlog) {
 }
 
 // Podrobnosti ene izposoje z zapisi stanja (za obrazca izdaje in vrnitve)
+// US-08: preklic zahtevka. Član prekliče svoj zahtevek v stanju "zahtevana" ali "odobrena",
+// skrbnik ali admin pa tudi odobreno izposojo drugega člana. Preklicana izposoja ne zaseda
+// več termina, ker preveriPrekrivanje šteje samo "odobrena" in "izdana".
+export async function preklici(id, uporabnik) {
+  return vTransakciji(async (odjemalec) => {
+    const rezultat = await odjemalec.query('SELECT * FROM izposoja WHERE id = $1 FOR UPDATE', [id]);
+    const izposoja = rezultat.rows[0];
+    if (!izposoja) {
+      throw new ApiNapaka(404, 'NI_NAJDENO', 'Izposoja ne obstaja');
+    }
+
+    // Najprej lastništvo in vloga, šele nato stanje, da član ne izve stanja tuje izposoje
+    const svoja = izposoja.clan_id === uporabnik.id;
+    const osebje = ['skrbnik', 'admin'].includes(uporabnik.vloga);
+    if (!svoja && !osebje) {
+      throw new ApiNapaka(403, 'NI_DOVOLJENJA', 'Preklicati smeš samo svoje zahtevke');
+    }
+    if (!svoja && izposoja.status === 'zahtevana') {
+      throw new ApiNapaka(403, 'NI_DOVOLJENJA', 'Čakajočega zahtevka drugega člana ne prekličeš, ampak ga zavrneš');
+    }
+
+    const dovoljena = svoja ? ['zahtevana', 'odobrena'] : ['odobrena'];
+    if (!dovoljena.includes(izposoja.status)) {
+      throw new ApiNapaka(
+        409,
+        'NEDOVOLJEN_PREHOD',
+        `Izposoje v stanju "${izposoja.status}" ni mogoče preklicati`
+      );
+    }
+
+    const posodobljena = await odjemalec.query(
+      `UPDATE izposoja SET status = 'preklicana' WHERE id = $1 RETURNING id, status`,
+      [id]
+    );
+    return posodobljena.rows[0];
+  });
+}
+
 export async function podrobnostiIzposoje(id) {
   const rezultat = await pool.query(
     `SELECT i.id, i.termin_od, i.termin_do, i.namen, i.status, i.izdana_ob, i.vrnjena_ob,

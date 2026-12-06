@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { lepDatum, OCENE, STANJA } from '../src/oblika.js'
+import { lahkoPreklice, lepDatum, OCENE, PREKLICLJIVA_STANJA, STANJA } from '../src/oblika.js'
 
 describe('oblika', () => {
   test('lepDatum vrne datum in uro v slovenski obliki', () => {
@@ -15,5 +15,18 @@ describe('oblika', () => {
 
   test('OCENE so razvrščene od najboljše do najslabše', () => {
     expect(Object.keys(OCENE)).toEqual(['brez_poskodb', 'manjse_poskodbe', 'poskodovano'])
+  })
+
+  test('lahkoPreklice dovoli preklic samo zahtevane in odobrene izposoje', () => {
+    expect(PREKLICLJIVA_STANJA).toEqual(['zahtevana', 'odobrena'])
+    expect(lahkoPreklice({ status: 'zahtevana' })).toBe(true)
+    expect(lahkoPreklice({ status: 'odobrena' })).toBe(true)
+    for (const status of ['zavrnjena', 'preklicana', 'izdana', 'vrnjena']) {
+      expect(lahkoPreklice({ status })).toBe(false)
+    }
+  })
+
+  test('lahkoPreklice brez izposoje vrne false', () => {
+    expect(lahkoPreklice(undefined)).toBe(false)
   })
 })

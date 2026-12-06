@@ -23,7 +23,11 @@ Backend tests use the built-in `node:test` runner against the **real PostgreSQL 
 7. Errors: `await assert.rejects(promise, { status: 409, koda: 'NEDOVOLJEN_PREHOD' })`.
 8. Cover each acceptance criterion with at least one test, plus every error code the
    function can throw, plus the side effect on other rules (e.g. overlap check).
-9. Middleware (`zahtevajPrijavo`, `zahtevajVlogo`) is tested without a DB with a fake
+9. Overlap: `oddajZahtevek` already rejects a request that overlaps an *approved* loan.
+   To test a conflict on approval, submit both overlapping requests first, then approve one.
+10. Race conditions: open two pool connections first, then run both actions with
+   `Promise.allSettled` and assert that exactly one succeeded (see `test/odobritev.test.js`).
+11. Middleware (`zahtevajPrijavo`, `zahtevajVlogo`) is tested without a DB with a fake
    `req.session` – see `test/avtentikacija.test.js`.
 
 ## Run

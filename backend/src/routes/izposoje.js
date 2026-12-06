@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { body, param, query, matchedData } from 'express-validator';
 import {
-  oddajZahtevek, seznamIzposoj, mojeIzposoje, odobri, zavrni, podrobnostiIzposoje, izdaj, vrni, zamude,
+  oddajZahtevek, seznamIzposoj, mojeIzposoje, odobri, zavrni, preklici, podrobnostiIzposoje, izdaj, vrni, zamude,
 } from '../services/izposoje.js';
 import { preveriVnos } from '../middleware/validacija.js';
 import { zahtevajPrijavo, zahtevajVlogo } from '../middleware/avtentikacija.js';
@@ -81,6 +81,11 @@ router.post(
     res.json(await zavrni(id, req.session.uporabnik.id, razlog));
   }
 );
+
+// POST /api/izposoje/:id/preklic – US-08; kdo sme preklicati, preveri storitev
+router.post('/:id/preklic', zahtevajPrijavo, preveriId, preveriVnos, async (req, res) => {
+  res.json(await preklici(matchedData(req).id, req.session.uporabnik));
+});
 
 // GET /api/izposoje/:id – podrobnosti z zapisi stanja
 router.get('/:id', SKRBNIK, preveriId, preveriVnos, async (req, res) => {

@@ -72,6 +72,20 @@ async function potrdiZavrnitev() {
   }
 }
 
+// US-08: skrbnik prekliče odobreno izposojo (npr. član sporoči, da ne pride)
+async function preklici(izposoja) {
+  napaka.value = ''
+  sporocilo.value = ''
+  if (!window.confirm(`Res želiš preklicati izposojo ${izposoja.oprema} (${izposoja.clan})?`)) return
+  try {
+    await api(`/izposoje/${izposoja.id}/preklic`, { method: 'POST' })
+    sporocilo.value = `Izposoja ${izposoja.oprema} (${izposoja.clan}) je preklicana.`
+    await nalozi()
+  } catch (e) {
+    napaka.value = e.message
+  }
+}
+
 onMounted(nalozi)
 </script>
 
@@ -125,13 +139,12 @@ onMounted(nalozi)
             <button class="btn-solid theme-primary btn-sm me-2" @click="odobri(i)">Odobri</button>
             <button class="btn-outline theme-danger btn-sm" @click="zacniZavrnitev(i)">Zavrni</button>
           </template>
-          <RouterLink
-            v-else-if="i.status === 'odobrena'"
-            :to="`/izposoje/${i.id}/izdaja`"
-            class="btn-solid theme-primary btn-sm"
-          >
-            Izdaj
-          </RouterLink>
+          <template v-else-if="i.status === 'odobrena'">
+            <RouterLink :to="`/izposoje/${i.id}/izdaja`" class="btn-solid theme-primary btn-sm me-2">
+              Izdaj
+            </RouterLink>
+            <button class="btn-outline theme-danger btn-sm" @click="preklici(i)">Prekliči</button>
+          </template>
           <RouterLink
             v-else-if="i.status === 'izdana'"
             :to="`/izposoje/${i.id}/vrnitev`"

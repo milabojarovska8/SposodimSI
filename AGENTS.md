@@ -22,8 +22,9 @@ Run everything from the folder shown. The database must be running before backen
 | Frontend tests | `cd frontend && npm test` |
 | Frontend build | `cd frontend && npm run build` |
 
-If almost all backend tests fail with connection or "relation does not exist" errors, the
+If almost all backend tests fail with `ECONNREFUSED` or "relation does not exist", the
 database is not running or empty: run `docker compose up -d` (a fresh volume loads `backend/db/*.sql`).
+This is not a bug in the code – do not change code or tests because of it.
 
 ## Project structure
 
@@ -68,7 +69,10 @@ docs/specs/NNN-<name>/   spec.md, plan.md, tasks.md for features built with an a
   403 no permission, 404 not found, 409 conflict / forbidden state transition.
 - Every state change locks the row (`SELECT … FOR UPDATE`) inside `vTransakciji`.
 - Loan states: `zahtevana → odobrena → izdana → vrnjena`, plus `zavrnjena` and `preklicana`.
-  Only `odobrena` and `izdana` block the equipment slot (`preveriPrekrivanje`).
+  Only `odobrena` and `izdana` block the equipment slot (`preveriPrekrivanje`), and this is
+  checked already when a request is **submitted** (`oddajZahtevek`), not only on approval.
+- Who may do an action on a loan (owner vs. skrbnik/admin) is checked in the service.
+  Check order: 404 → 403 (owner/role) → 409 (state), so users never learn the state of others' loans.
 - Roles: `clan`, `skrbnik`, `admin` (`req.session.uporabnik.vloga`). Session auth, not JWT (ADR 0007).
 - Tests: every new endpoint or rule gets a `node:test` test in `backend/test/`, every new
   frontend helper a Vitest test. Use `ustvariOpremo()` and `pocisti()` from `test/pomocnik.js`

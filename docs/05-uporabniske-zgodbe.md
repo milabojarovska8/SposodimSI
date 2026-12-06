@@ -128,6 +128,7 @@
 - **Funkcionalnost:** F8 – Preklic zahtevka
 - **Vloga:** Član
 - **MVP:** ne
+- **Stanje:** implementirano po MVP – specifikacija, plan in naloge v `docs/specs/001-preklic-zahtevka/`, končna točka `POST /api/izposoje/:id/preklic`
 
 **Kot** član **želim** preklicati zahtevek, ki ga ne potrebujem več, **da** oprema postane prosta za druge člane.
 
