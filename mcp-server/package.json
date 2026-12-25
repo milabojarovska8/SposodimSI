@@ -1,0 +1,27 @@
+{
+  "name": "sposodimsi-mcp-server",
+  "version": "1.0.0",
+  "description": "MCP strežnik, prek katerega kodirni agent uporablja aplikacijo SposodimSI",
+  "type": "module",
+  "private": true,
+  "main": "src/index.js",
+  "scripts": {
+    "start": "node src/index.js",
+    "test": "node --test",
+    "lint": "eslint .",
+    "inspector": "npx @modelcontextprotocol/inspector node src/index.js",
+    "preizkus": "node scripts/preizkus.js"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.3",
+    "zod": "^3.25.76"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "eslint": "^10.17.0",
+    "globals": "^17.15.1"
+  }
+}

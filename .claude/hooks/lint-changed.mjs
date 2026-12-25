@@ -13,8 +13,8 @@ const koren = process.env.CLAUDE_PROJECT_DIR || vhod.cwd || process.cwd();
 const relativna = path.relative(koren, path.resolve(koren, datoteka)).split(path.sep).join('/');
 const [paket] = relativna.split('/');
 
-// Lint only files inside backend/ or frontend/, each with its own ESLint config
-if (!['backend', 'frontend'].includes(paket)) process.exit(0);
+// Lint only files inside backend/, frontend/ or mcp-server/, each with its own ESLint config
+if (!['backend', 'frontend', 'mcp-server'].includes(paket)) process.exit(0);
 const mapa = path.join(koren, paket);
 if (!existsSync(path.join(mapa, 'node_modules', '.bin'))) {
   console.error(`lint-changed: ${paket}/node_modules missing, run "npm install" in ${paket}`);

@@ -7,6 +7,7 @@
     "start": "node src/server.js",
     "start:production": "node src/init-db.js && node src/server.js",
     "dev": "nodemon src/server.js",
+    "ustvari-agenta": "node src/ustvari-agenta.js",
     "lint": "eslint .",
     "test": "node --test",
     "pretest:coverage": "node -e \"require('fs').mkdirSync('coverage',{recursive:true})\"",

@@ -157,12 +157,37 @@ jobs:
             frontend/coverage
           retention-days: 7
 
-  # 4. Namestitev v produkcijo: samo ob pushu v main in samo, če so lint, build in test uspeli.
+  # 3b. MCP strežnik (mcp-server/): ESLint in testi s pravim MCP odjemalcem (brez baze)
+  mcp-server:
+    name: mcp-server
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: mcp-server
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: mcp-server/package-lock.json
+
+      - name: Namestitev odvisnosti
+        run: npm ci
+
+      - name: ESLint
+        run: npm run lint
+
+      - name: Testi
+        run: npm test
+
+  # 4. Namestitev v produkcijo: samo ob pushu v main in samo, če so lint, build, test in mcp-server uspeli.
   #    Uporabi paket aplikacije iz joba "build" (aplikacije ne gradi znova), ga zapakira v
   #    Docker sliko, jo objavi v GitHub Container Registry in sproži namestitev na Renderju.
   deploy:
     name: deploy
-    needs: [lint, build, test]
+    needs: [lint, build, test, mcp-server]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     environment:

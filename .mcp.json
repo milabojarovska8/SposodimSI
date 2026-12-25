@@ -7,6 +7,13 @@
         "Authorization": "Bearer ${GITHUB_MCP_TOKEN}",
         "X-MCP-Toolsets": "repos,issues,pull_requests,actions"
       }
+    },
+    "sposodimsi": {
+      "type": "stdio",
+      "command": "node",
+      "args": [
+        "mcp-server/src/index.js"
+      ]
     }
   }
 }
