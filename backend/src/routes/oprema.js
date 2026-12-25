@@ -1,8 +1,10 @@
 import { Router } from 'express';
-import { query, param, matchedData } from 'express-validator';
-import { katalog, seznamKategorij, podrobnosti } from '../services/oprema.js';
+import { query, param, body, matchedData } from 'express-validator';
+import {
+  katalog, seznamKategorij, podrobnosti, spremeniStatus, NASTAVLJIVI_STATUSI,
+} from '../services/oprema.js';
 import { preveriVnos } from '../middleware/validacija.js';
-import { zahtevajPrijavo } from '../middleware/avtentikacija.js';
+import { zahtevajPrijavo, zahtevajVlogo } from '../middleware/avtentikacija.js';
 
 const router = Router();
 
@@ -51,6 +53,20 @@ router.get(
   preveriVnos,
   async (req, res) => {
     res.json(await podrobnosti(matchedData(req).id));
+  }
+);
+
+// POST /api/oprema/:id/status  { status } – US-11, samo skrbnik in admin
+// Ločena pot namesto splošnega PATCH (ADR 0009)
+router.post(
+  '/:id/status',
+  zahtevajVlogo('skrbnik', 'admin'),
+  param('id').isInt({ min: 1 }).toInt().withMessage('Neveljaven id'),
+  body('status').isIn(NASTAVLJIVI_STATUSI).withMessage('Status mora biti na_voljo, v_popravilu ali izgubljena'),
+  preveriVnos,
+  async (req, res) => {
+    const { id, status } = matchedData(req);
+    res.json(await spremeniStatus(id, status));
   }
 );
 

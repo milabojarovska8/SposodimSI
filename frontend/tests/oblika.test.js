@@ -1,5 +1,7 @@
 import { describe, expect, test } from 'vitest'
-import { lahkoPreklice, lepDatum, OCENE, PREKLICLJIVA_STANJA, STANJA } from '../src/oblika.js'
+import {
+  lahkoPreklice, lepDatum, NASTAVLJIVI_STATUSI, OCENE, PREKLICLJIVA_STANJA, STANJA, STATUSI_OPREME,
+} from '../src/oblika.js'
 
 describe('oblika', () => {
   test('lepDatum vrne datum in uro v slovenski obliki', () => {
@@ -28,5 +30,16 @@ describe('oblika', () => {
 
   test('lahkoPreklice brez izposoje vrne false', () => {
     expect(lahkoPreklice(undefined)).toBe(false)
+  })
+
+  test('STATUSI_OPREME ima oznako za vse štiri statuse iz baze', () => {
+    expect(Object.keys(STATUSI_OPREME)).toEqual(['na_voljo', 'v_popravilu', 'izgubljena', 'arhivirana'])
+    expect(STATUSI_OPREME.v_popravilu).toBe('V popravilu')
+  })
+
+  test('skrbnik lahko nastavi samo tri statuse, arhivirana ni med njimi', () => {
+    expect(NASTAVLJIVI_STATUSI).toEqual(['na_voljo', 'v_popravilu', 'izgubljena'])
+    expect(NASTAVLJIVI_STATUSI).not.toContain('arhivirana')
+    for (const status of NASTAVLJIVI_STATUSI) expect(STATUSI_OPREME[status]).toBeTruthy()
   })
 })
