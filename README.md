@@ -82,7 +82,9 @@ Agent v repozitoriju najde navodila, kontekst, ponovljive postopke, povratno zan
    (Issues, Pull requests: read/write; Contents, Actions, Metadata: read), in ga nastavi samo v okolju:
    - PowerShell: `$env:GITHUB_MCP_TOKEN = "github_pat_..."`
    - bash: `export GITHUB_MCP_TOKEN=github_pat_...`
-4. V korenu repozitorija zaženi `claude`. Ob prvem zagonu potrdi uporabo `.mcp.json`,
+4. Za lasten MCP strežnik `sposodimsi` nastavi še `SPOSODIMSI_AGENT_EMAIL` in `SPOSODIMSI_AGENT_GESLO`,
+   enkrat zaženi `cd backend && npm run ustvari-agenta` in `cd mcp-server && npm install` (podrobno v `mcp-server/README.md`).
+5. V korenu repozitorija zaženi `claude`. Ob prvem zagonu potrdi uporabo `.mcp.json`,
    z ukazom `/mcp` preveri povezavo s strežnikom `github`, s `/skills` pa seznam veščin.
 
 ### Pregled datotek za agenta
@@ -97,7 +99,8 @@ Agent v repozitoriju najde navodila, kontekst, ponovljive postopke, povratno zan
 | `.claude/skills/add-api-endpoint/` | veščina: dodajanje REST končne točke (z vzorcem in seznamom kod napak) |
 | `.claude/skills/write-backend-test/` | veščina: pisanje testov backenda po naših konvencijah |
 | `.claude/skills/write-adr/` | veščina: zapis arhitekturne odločitve |
-| `.mcp.json` | MCP strežnik GitHub (žeton iz spremenljivke `GITHUB_MCP_TOKEN`) |
+| `.mcp.json` | MCP strežnika: GitHub (žeton iz `GITHUB_MCP_TOKEN`) in naš `sposodimsi` |
+| `mcp-server/` | lasten MCP strežnik: agent prek njega uporablja aplikacijo (glej `mcp-server/README.md`) |
 | `docs/05-uporabniske-zgodbe.md`, `docs/adr/` | uporabniške zgodbe in arhitekturne odločitve |
 | `docs/specs/NNN-ime/` | specifikacija, plan in naloge funkcionalnosti, razvitih z agentom |
 

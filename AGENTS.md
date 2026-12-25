@@ -21,6 +21,8 @@ Run everything from the folder shown. The database must be running before backen
 | Frontend lint | `cd frontend && npm run lint` |
 | Frontend tests | `cd frontend && npm test` |
 | Frontend build | `cd frontend && npm run build` |
+| MCP server install / lint / tests | `cd mcp-server && npm install && npm run lint && npm test` |
+| Create the agent's user account | `cd backend && npm run ustvari-agenta` (needs `SPOSODIMSI_AGENT_*` env vars) |
 
 If almost all backend tests fail with `ECONNREFUSED` or "relation does not exist", the
 database is not running or empty: run `docker compose up -d` (a fresh volume loads `backend/db/*.sql`).
@@ -44,7 +46,8 @@ frontend/                Vue 3 + Vite + Bootstrap, no state library
   tests/*.test.js        Vitest unit tests
 docs/                    concept, requirements, data model, user stories, ADRs
 docs/specs/NNN-<name>/   spec.md, plan.md, tasks.md for features built with an agent
-.github/workflows/       CI/CD pipeline: lint, build, test, deploy to Render
+mcp-server/              our own MCP server: tools + resources that call the backend REST API
+.github/workflows/       CI/CD pipeline: lint, build, test, mcp-server, deploy to Render
 ```
 
 ## Documentation – read before you change things
@@ -119,3 +122,8 @@ docs/specs/NNN-<name>/   spec.md, plan.md, tasks.md for features built with an a
   Use it to read the issue/user story you work on and to check the pipeline status of a PR.
   The token comes from the environment variable `GITHUB_MCP_TOKEN` (fine-grained token limited
   to this repository). Never write a token into `.mcp.json` or any other file.
+- `sposodimsi` – our own MCP server (`mcp-server/`, see its README). Lets the agent *use* the app as a
+  member: `iskanje_opreme`, `seznam_kategorij`, `moje_izposoje`, `oddaj_zahtevek`, `preklici_izposojo`,
+  resources `sposodimsi://podatkovni-model`, `sposodimsi://pravila-izposoje`. Needs the backend running and
+  `SPOSODIMSI_AGENT_EMAIL` / `SPOSODIMSI_AGENT_GESLO` set in the environment (never in a file).
+  When you change an API route the server calls, update `mcp-server/src/streznik.js` and its tests.
