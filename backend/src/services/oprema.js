@@ -1,4 +1,4 @@
-import { pool } from '../db.js';
+import { pool, vTransakciji } from '../db.js';
 import { ApiNapaka } from '../napake.js';
 
 const NA_STRAN = 20;
@@ -56,4 +56,30 @@ export async function podrobnosti(id) {
     throw new ApiNapaka(404, 'NI_NAJDENO', 'Oprema ne obstaja');
   }
   return rezultat.rows[0];
+}
+
+// US-11: statusi, ki jih skrbnik lahko nastavi ("arhivirana" ni med njimi)
+export const NASTAVLJIVI_STATUSI = ['na_voljo', 'v_popravilu', 'izgubljena'];
+
+// Skrbnik označi opremo kot (ne)izposodljivo. Pravila, ki uporabljajo status
+// (filter samoProsto, oddaja, odobritev, izdaja), že obstajajo; vrnitev statusa ne preverja.
+export async function spremeniStatus(id, status) {
+  if (!NASTAVLJIVI_STATUSI.includes(status)) {
+    throw new ApiNapaka(400, 'NEVELJAVEN_VNOS', 'Neveljaven status opreme');
+  }
+  return vTransakciji(async (odjemalec) => {
+    const rezultat = await odjemalec.query('SELECT id, status FROM oprema WHERE id = $1 FOR UPDATE', [id]);
+    const oprema = rezultat.rows[0];
+    if (!oprema) {
+      throw new ApiNapaka(404, 'NI_NAJDENO', 'Oprema ne obstaja');
+    }
+    if (oprema.status === 'arhivirana') {
+      throw new ApiNapaka(409, 'NEDOVOLJEN_PREHOD', 'Arhivirane opreme ni mogoče spremeniti');
+    }
+    const posodobljena = await odjemalec.query(
+      'UPDATE oprema SET status = $2 WHERE id = $1 RETURNING id, naziv, status',
+      [id, status]
+    );
+    return posodobljena.rows[0];
+  });
 }

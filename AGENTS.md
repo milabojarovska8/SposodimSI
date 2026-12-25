@@ -64,6 +64,7 @@ docs/specs/NNN-<name>/   spec.md, plan.md, tasks.md for features built with an a
   diacritics in identifiers (`preklici`, `izposoja`, `zahtevek`). Keep this style.
 - Backend: ES modules, semicolons, single quotes, 2 spaces. Frontend: no semicolons.
 - Routes only validate and call a service. SQL and rules live in `src/services/`.
+  Changing one field (e.g. a status) is also its own `POST /:id/<noun>` route, never `PATCH` (ADR 0009).
 - Errors: `throw new ApiNapaka(status, 'KODA_NAPAKE', 'Sporočilo za uporabnika')`.
   JSON shape `{ napaka: { koda, sporocilo } }`. Use 400 validation, 401 no login,
   403 no permission, 404 not found, 409 conflict / forbidden state transition.
@@ -71,6 +72,8 @@ docs/specs/NNN-<name>/   spec.md, plan.md, tasks.md for features built with an a
 - Loan states: `zahtevana → odobrena → izdana → vrnjena`, plus `zavrnjena` and `preklicana`.
   Only `odobrena` and `izdana` block the equipment slot (`preveriPrekrivanje`), and this is
   checked already when a request is **submitted** (`oddajZahtevek`), not only on approval.
+- Equipment status: only `na_voljo` can be requested, approved or issued; returning ignores the
+  status. `arhivirana` is never set through the API (`NASTAVLJIVI_STATUSI` in `services/oprema.js`).
 - Who may do an action on a loan (owner vs. skrbnik/admin) is checked in the service.
   Check order: 404 → 403 (owner/role) → 409 (state), so users never learn the state of others' loans.
 - Roles: `clan`, `skrbnik`, `admin` (`req.session.uporabnik.vloga`). Session auth, not JWT (ADR 0007).

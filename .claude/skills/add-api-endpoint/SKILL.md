@@ -18,6 +18,9 @@ Follow these steps in order. File and function names are in Slovene (see AGENTS.
 
 - Actions on one object are `POST /api/<resource>/:id/<action-noun>`, e.g.
   `/api/izposoje/:id/odobritev`, `/api/izposoje/:id/preklic`. Reading is `GET`.
+- Changing a single field is an action too: `POST /api/oprema/:id/status { status }`.
+  **Never** add `PATCH` – ADR 0009 rejected a general update route because roles and allowed
+  transitions could not be checked per route.
 - Choose access: `zahtevajPrijavo` (any logged-in user) or `SKRBNIK` = `zahtevajVlogo('skrbnik', 'admin')`.
   Rules that depend on *who owns the object* belong in the service, not in middleware.
 - List the error codes you will return (see `templates/error-codes.md`).

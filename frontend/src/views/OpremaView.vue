@@ -1,7 +1,9 @@
 <script setup>
-import { ref, onMounted } from 'vue'
+import { ref, computed, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
 import { api } from '../api.js'
+import { uporabnik } from '../uporabnik.js'
+import { STATUSI_OPREME, NASTAVLJIVI_STATUSI } from '../oblika.js'
 
 const route = useRoute()
 
@@ -17,13 +19,35 @@ const napakePolj = ref({}) // { od: '...', do: '...', namen: '...' }
 const napaka = ref('') // napaka API-ja, npr. termin zaseden
 const uspeh = ref(false)
 
+// US-11: skrbnik in admin lahko spremenita status opreme
+const jeOsebje = computed(() => ['skrbnik', 'admin'].includes(uporabnik.value?.vloga))
+const novStatus = ref('')
+const sporociloStatusa = ref('')
+const napakaStatusa = ref('')
+
 onMounted(async () => {
   try {
     oprema.value = await api('/oprema/' + route.params.id)
+    novStatus.value = oprema.value.status
   } catch (e) {
     napakaNalaganja.value = e.message
   }
 })
+
+async function shraniStatus() {
+  sporociloStatusa.value = ''
+  napakaStatusa.value = ''
+  try {
+    const posodobljena = await api(`/oprema/${oprema.value.id}/status`, {
+      method: 'POST',
+      body: JSON.stringify({ status: novStatus.value }),
+    })
+    oprema.value.status = posodobljena.status
+    sporociloStatusa.value = `Status je spremenjen v "${STATUSI_OPREME[posodobljena.status]}".`
+  } catch (e) {
+    napakaStatusa.value = e.message
+  }
+}
 
 // Ista pravila kot na backendu, da uporabnik napako vidi takoj ob polju
 function preveriObrazec() {
@@ -73,8 +97,22 @@ async function oddaj() {
       <p>{{ oprema.kategorija }} · inv. št. {{ oprema.inventarna_st }}</p>
       <p v-if="oprema.opis">{{ oprema.opis }}</p>
       <p v-if="oprema.status !== 'na_voljo'" class="alert theme-secondary">
-        Oprema trenutno ni izposodljiva.
+        Oprema trenutno ni izposodljiva ({{ STATUSI_OPREME[oprema.status] }}).
       </p>
+
+      <div v-if="jeOsebje && oprema.status !== 'arhivirana'" class="card mt-3">
+        <div class="card-body">
+          <h2 class="h5">Status opreme</h2>
+          <form class="d-flex gap-2" @submit.prevent="shraniStatus">
+            <select id="status" v-model="novStatus" class="form-select" aria-label="Status opreme">
+              <option v-for="s in NASTAVLJIVI_STATUSI" :key="s" :value="s">{{ STATUSI_OPREME[s] }}</option>
+            </select>
+            <button type="submit" class="btn-solid theme-primary text-nowrap">Shrani status</button>
+          </form>
+          <div v-if="sporociloStatusa" class="alert theme-success mt-2">{{ sporociloStatusa }}</div>
+          <div v-if="napakaStatusa" class="alert theme-danger mt-2">{{ napakaStatusa }}</div>
+        </div>
+      </div>
     </div>
 
     <div class="md:col-7">

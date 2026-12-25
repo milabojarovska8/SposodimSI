@@ -24,3 +24,13 @@ export const PREKLICLJIVA_STANJA = ['zahtevana', 'odobrena']
 export function lahkoPreklice(izposoja) {
   return PREKLICLJIVA_STANJA.includes(izposoja?.status)
 }
+
+// US-11: oznake statusov opreme in statusi, ki jih skrbnik lahko izbere
+export const STATUSI_OPREME = {
+  na_voljo: 'Na voljo',
+  v_popravilu: 'V popravilu',
+  izgubljena: 'Izgubljena',
+  arhivirana: 'Arhivirana',
+}
+
+export const NASTAVLJIVI_STATUSI = ['na_voljo', 'v_popravilu', 'izgubljena']

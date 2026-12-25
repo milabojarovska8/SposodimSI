@@ -27,7 +27,11 @@ Backend tests use the built-in `node:test` runner against the **real PostgreSQL 
    To test a conflict on approval, submit both overlapping requests first, then approve one.
 10. Race conditions: open two pool connections first, then run both actions with
    `Promise.allSettled` and assert that exactly one succeeded (see `test/odobritev.test.js`).
-11. Middleware (`zahtevajPrijavo`, `zahtevajVlogo`) is tested without a DB with a fake
+11. Access through the real route (401/403/400): start the app on a free port with
+   `const streznik = app.listen(0)`, log in with `fetch('/api/auth/prijava')`, send the session
+   cookie from `set-cookie` with the next request, and `streznik.close()` in `finally`
+   (see `test/status-opreme.test.js`).
+12. Middleware (`zahtevajPrijavo`, `zahtevajVlogo`) is tested without a DB with a fake
    `req.session` – see `test/avtentikacija.test.js`.
 
 ## Run

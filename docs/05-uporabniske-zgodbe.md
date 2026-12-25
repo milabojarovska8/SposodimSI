@@ -173,6 +173,7 @@
 - **Funkcionalnost:** F11 – Označitev opreme kot neizposodljive
 - **Vloga:** Skrbnik opreme
 - **MVP:** ne
+- **Stanje:** implementirano po MVP – specifikacija, plan in naloge v `docs/specs/002-status-opreme/`, končna točka `POST /api/oprema/:id/status`
 
 **Kot** skrbnik opreme **želim** opremo označiti kot "v popravilu" ali "izgubljena", **da** je nihče ne more rezervirati, dokler ni spet uporabna.
 
