@@ -4,9 +4,10 @@ name: Pravila združevanja
 # znova izračuna, ali se PR sme združiti samodejno ali potrebuje človeško potrditev zadnje različice.
 # Logika in testi: .github/scripts/pravila-zdruzevanja.cjs, .github/scripts/test/
 on:
-  # pull_request_target: workflow in skripte se vedno vzamejo iz main, ne iz PR-ja,
-  # zato agent s svojim PR-jem ne more spremeniti pravil, ki ga presojajo. Koda PR-ja se ne zažene.
-  pull_request_target:
+  # pull_request (ne pull_request_target, ki ga GitHub od 2. 12. 2026 v javnih repozitorijih brez
+  # actions.lock blokira). Skripte se vseeno vedno vzamejo iz main (checkout ref spodaj), koda PR-ja
+  # se ne zažene, sprememba tega workflowa pa je občutljiva datoteka in zahteva človeka.
+  pull_request:
     branches: [main]
     types: [opened, synchronize, reopened, edited, labeled, unlabeled, ready_for_review, converted_to_draft]
   pull_request_review:
