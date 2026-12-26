@@ -19,7 +19,7 @@ test('član poišče opremo v katalogu s filtri in odpre njene podrobnosti', asy
   const kartice = page.locator('.card');
   await expect(kartice).toHaveCount(1);
   await expect(kartice.first()).toContainText('Arduino Uno R3');
-  await expect(kartice.first()).toContainText('INV-010');
+  await expect(kartice.first()).toContainText('INV-999');
 
   await kartice.first().getByRole('link', { name: 'Podrobnosti' }).click();
   await expect(page).toHaveURL(/\/oprema\/\d+$/);
