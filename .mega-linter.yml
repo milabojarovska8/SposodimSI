@@ -32,14 +32,16 @@ COPYPASTE_JSCPD_CONFIG_FILE: .jscpd.json
 
 # --- Semgrep ---
 # Varnostna pravila iz registra za naš sklad (JavaScript, Node.js/Express, skrivnosti v kodi)
+# + lastna ciljna pravila za bližnjice agentov (mapa .semgrep/). Vsak vnos postane en --config.
+# (Lastnih pravil ne podajamo z --config v REPOSITORY_SEMGREP_ARGUMENTS, ker MegaLinter v9.6
+#  potem ne najde privzete vrednosti "auto" in pade z ValueError.)
 REPOSITORY_SEMGREP_RULESETS:
   - p/javascript
   - p/nodejsscan
   - p/secrets
-# + lastna ciljna pravila (.semgrep/bliznjice-agentov.yml); --error: najdba = neuspeh
-REPOSITORY_SEMGREP_ARGUMENTS:
-  - --config
   - .semgrep
+# --error: vsaka najdba pomeni neuspeh preverjanja
+REPOSITORY_SEMGREP_ARGUMENTS:
   - --error
 
 # --- Trivy ---
