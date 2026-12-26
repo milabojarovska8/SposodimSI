@@ -56,7 +56,7 @@ Testni uporabniki (geslo `geslo123`): `admin@sposodimsi.si`, `skrbnik@sposodimsi
 
 ## CI/CD
 
-Cevovod GitHub Actions (`.github/workflows/ci-cd.yml`) se zažene ob vsakem pull requestu v `main` in ob vsakem pushu v `main`. Ima te faze:
+Cevovod GitHub Actions (`.github/workflows/ci-cd.yml`) se zažene ob vsakem pull requestu v `main`, v Merge Queue (`merge_group`) in ob vsakem pushu v `main`. Ima te faze:
 
 | Faza | Kaj naredi |
 | --- | --- |
@@ -64,13 +64,13 @@ Cevovod GitHub Actions (`.github/workflows/ci-cd.yml`) se zažene ob vsakem pull
 | **build** | Zgradi frontend (`vite build`), namesti produkcijske odvisnosti backenda in oboje sestavi v paket aplikacije. Odvisnosti npm so v predpomnilniku (`actions/setup-node` s `cache: npm`). Zgrajeni frontend (`frontend-dist`) in paket aplikacije (`app-package`) se shranita kot artefakta. |
 | **test** | Zažene teste backenda (`node:test`) na pravi bazi PostgreSQL v storitvi GitHub Actions in teste frontenda (Vitest). Poročilo o pokritosti kode se shrani kot artefakt `coverage-report`. Če pade en sam test, pade cel cevovod. |
 | **mcp-server** | ESLint in testi MCP strežnika (`mcp-server/`). |
-| **e2e** | Samo ob pull requestu. 5 E2E testov Playwright (`e2e/tests/`) v brskalniku Chromium proti backendu, ki streže zgrajeni frontend. Ob neuspehu se videoposnetek naloži kot artefakt `e2e-videoposnetki`; povzetek s povezavo do videa se doda kot komentar k PR. |
-| **megalinter** | Samo ob pull requestu. [MegaLinter](https://megalinter.io) (`.mega-linter.yml`): ESLint za spremenjeno kodo (skupna pravila v `eslint-pravila-agentov.mjs`), jscpd za podvojeno kodo (prag 3 %, `.jscpd.json`), Semgrep z varnostnimi pravili in lastnimi pravili za bližnjice agentov (`.semgrep/`) ter Trivy za znane ranljivosti v odvisnostih in Dockerfile (`trivy.yaml`). Rezultate doda kot komentar k PR. |
+| **e2e** | Ob pull requestu in v Merge Queue. 5 E2E testov Playwright (`e2e/tests/`) v brskalniku Chromium proti backendu, ki streže zgrajeni frontend. Ob neuspehu se videoposnetek naloži kot artefakt `e2e-videoposnetki`; povzetek s povezavo do videa se doda kot komentar k PR. |
+| **megalinter** | Samo ob pull requestu (v Merge Queue se preskoči). [MegaLinter](https://megalinter.io) (`.mega-linter.yml`): ESLint za spremenjeno kodo (skupna pravila v `eslint-pravila-agentov.mjs`), jscpd za podvojeno kodo (prag 3 %, `.jscpd.json`), Semgrep z varnostnimi pravili in lastnimi pravili za bližnjice agentov (`.semgrep/`) ter Trivy za znane ranljivosti v odvisnostih in Dockerfile (`trivy.yaml`). Rezultate doda kot komentar k PR. |
 | **deploy** | Samo ob pushu v `main` in samo, če so `lint`, `build`, `test` in `mcp-server` uspeli. Prenese paket iz joba `build` (aplikacije ne gradi znova), ga zapakira v Docker sliko, jo objavi v GitHub Container Registry in sproži namestitev na [Render](https://render.com). Uporablja okolje `production` s skrivnostjo `RENDER_DEPLOY_HOOK_URL`. |
 
 V produkciji en strežnik Express streže API in zgrajeni frontend na istem naslovu (ADR 0003), zato frontend kliče API na `/api` (nastavljivo z okoljsko spremenljivko `VITE_API_URL` ob gradnji). Ob zagonu skripta `backend/src/init-db.js` v prazni bazi ustvari tabele in testne podatke.
 
-Pull request v `main` je mogoče združiti šele, ko so obvezna preverjanja `lint`, `build`, `test`, `mcp-server`, `e2e` in `megalinter` uspešna (zaščita veje `main`).
+Pull request v `main` je mogoče združiti šele, ko so obvezna preverjanja `lint`, `build`, `test`, `mcp-server`, `e2e`, `megalinter` in `pravila-zdruzevanja` uspešna (ruleset veje `main` z Merge Queue).
 
 Ločen workflow `.github/workflows/agent-scan.yml` ob pull requestu, ki spremeni konfiguracijo agenta (`SKILL.md`, `.mcp.json`, `AGENTS.md` …), zažene **Snyk Agent Scan** brez zagona strežnikov MCP in rezultat doda kot komentar k PR. Potrebuje skrivnost `SNYK_TOKEN`.
 
@@ -110,6 +110,21 @@ Agent v repozitoriju najde navodila, kontekst, ponovljive postopke, povratno zan
 | `mcp-server/` | lasten MCP strežnik: agent prek njega uporablja aplikacijo (glej `mcp-server/README.md`) |
 | `docs/05-uporabniske-zgodbe.md`, `docs/adr/` | uporabniške zgodbe in arhitekturne odločitve |
 | `docs/specs/NNN-ime/` | specifikacija, plan in naloge funkcionalnosti, razvitih z agentom |
+| `.github/workflows/pullfrog.yml` | workflow agenta Pullfrog (doda ga Pullfrog konzola) |
+
+## Zanka agenta (Pullfrog)
+
+Issue-je rešuje agent **Pullfrog** (Claude Code v GitHub Actions) v zanki issue → PR → pregled → popravki → združitev (ADR 0012).
+
+1. Issue dobi tip (**Bug**, **Task**, **Feature**) in natanko eno oznako **`size:small`** ali **`size:large`** (oznake ustvari workflow *Nastavi oznake*).
+2. Komentar `@pullfrog` na issue sproži agenta. Ta najprej prebere tip in velikost in se po `AGENTS.md` (razdelek *Working on a GitHub issue*) odloči: majhen Bug/Task = omejena sprememba in preverjanje; velik = najprej načrt in seznam preverjanj; Feature = `spec.md`, `plan.md`, `tasks.md` v obsegu, ki ustreza velikosti. Odpre PR s `Closes #N`.
+3. PR samodejno pregleda **ločen pregled Pullfrog** (vloga pregledovalca, drug model, navodila v `AGENTS.md`, razdelek *When you are the reviewer*); odločitev objavi kot preverjanje `pullfrog-approval`. Ob padlem CI ali ugotovitvah pregleda agent PR popravi sam – **največ 3 poskusi** (`zanka-popravkov.yml`), nato dobi PR oznako **`needs-human`** in agent se ustavi.
+4. Obvezni status **`pravila-zdruzevanja`** (`pravila-zdruzevanja.yml`, logika in testi v `.github/scripts/`) odloči:
+   - **samodejno**: Bug/Task + `size:small`, pregled brez ugotovitev, brez `needs-human`, brez občutljivih datotek (`.github/`, nastavitve agenta, `deploy/`, `backend/db/`, odvisnosti …);
+   - **človek**: `size:large`, Feature, `needs-human` ali občutljive datoteke → odobritev (Approve) človeka na **zadnjem** commitu.
+5. Agentovi PR-ji imajo vklopljeno samodejno združitev; ko so testi in `pravila-zdruzevanja` zeleni, jih **Merge Queue** združi v `main`. Človek lahko kadarkoli poseže: izklopi samodejno združitev, doda `needs-human`, zahteva spremembe ali PR zapre.
+
+Nastavitve: Pullfrog konzola (model, odziv na omembe, pregled lastnih PR-jev z drugim modelom in preverjanjem `pullfrog-approval`, popravljanje CI in pregledov na lastnih PR-jih), ruleset veje `main` (obvezni statusi, Merge Queue) in skrivnost `ZANKA_TOKEN` (fine-grained žeton samo za ta repozitorij: Contents, Pull requests, Commit statuses – Read and write), da združitev, ki jo vklopi workflow, sproži Merge Queue in deploy.
 
 ## Avtor
 - BP

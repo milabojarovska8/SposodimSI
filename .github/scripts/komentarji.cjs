@@ -5,8 +5,8 @@ const fs = require('node:fs');
 
 const NAJVEC_ZNAKOV = 60000; // GitHub dovoli do 65 536 znakov na komentar
 
-async function objaviKomentar({ github, context, oznaka, telo }) {
-  const stevilka = context.payload.pull_request?.number;
+async function objaviKomentar({ github, context, oznaka, telo, stevilka: podanaStevilka }) {
+  const stevilka = podanaStevilka ?? context.payload.pull_request?.number;
   if (!stevilka) return;
   const { owner, repo } = context.repo;
   const vsebina = `<!-- ${oznaka} -->\n${telo}`.slice(0, NAJVEC_ZNAKOV);

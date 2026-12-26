@@ -1,0 +1,64 @@
+name: Pravila združevanja
+
+# Obvezni status "pravila-zdruzevanja" (naloga 9). Ob vsaki spremembi PR-ja, oznak ali pregleda
+# znova izračuna, ali se PR sme združiti samodejno ali potrebuje človeško potrditev zadnje različice.
+# Logika in testi: .github/scripts/pravila-zdruzevanja.cjs, .github/scripts/test/
+on:
+  # pull_request_target: workflow in skripte se vedno vzamejo iz main, ne iz PR-ja,
+  # zato agent s svojim PR-jem ne more spremeniti pravil, ki ga presojajo. Koda PR-ja se ne zažene.
+  pull_request_target:
+    branches: [main]
+    types: [opened, synchronize, reopened, edited, labeled, unlabeled, ready_for_review, converted_to_draft]
+  pull_request_review:
+    types: [submitted, dismissed]
+  # ko Pullfrog kot pregledovalec objavi odločitev (preverjanje "pullfrog-approval")
+  check_run:
+    types: [completed]
+  merge_group:
+    types: [checks_requested]
+
+permissions:
+  contents: write
+  pull-requests: write
+  statuses: write
+  issues: read
+
+# Za isti PR naj teče le zadnje preverjanje
+concurrency:
+  group: pravila-${{ github.event.pull_request.number || github.event.check_run.head_sha || github.event.merge_group.head_sha }}
+  cancel-in-progress: true
+
+jobs:
+  pravila:
+    name: pravila
+    # ob check_run le za odločitev pregledovalca (ne za vsako preverjanje CI)
+    if: github.event_name != 'check_run' || github.event.check_run.name == 'pullfrog-approval'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # skripte vedno iz main, ne iz PR-ja – agent jih ne more spremeniti sebi v prid
+          ref: ${{ github.event.repository.default_branch }}
+          sparse-checkout: .github/scripts
+
+      - name: Merge Queue – potrdi že preverjena pravila
+        if: github.event_name == 'merge_group'
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const { potrdiMergeQueue } = require('./.github/scripts/pravila-zdruzevanja.cjs');
+            await potrdiMergeQueue({ github, context });
+
+      - name: Preveri pravila in zapiši status
+        if: github.event_name != 'merge_group'
+        uses: actions/github-script@v7
+        with:
+          # ZANKA_TOKEN (fine-grained token, samo ta repozitorij: Contents, Pull requests, Commit statuses
+          # = Read and write) je potreben, da združitev, ki jo vklopi skripta, sproži deploy in Merge Queue.
+          # Brez njega se uporabi GITHUB_TOKEN (status deluje, samodejno združitev pa vklopiš ročno).
+          github-token: ${{ secrets.ZANKA_TOKEN || github.token }}
+          script: |
+            const { preveriInZapisi } = require('./.github/scripts/pravila-zdruzevanja.cjs');
+            const stevilka = context.payload.pull_request?.number ?? context.payload.check_run?.pull_requests?.[0]?.number;
+            if (!stevilka) return core.info('Dogodek ni povezan s pull requestom.');
+            await preveriInZapisi({ github, context, core, stevilka });
