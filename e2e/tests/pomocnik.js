@@ -5,6 +5,7 @@
 //   Mikrofon Rode NT-USB; Sony ZV-1 ima odobreno izposojo samo v naslednjih dneh
 // - NE uporabljaj: GoPro Hero 9 (v popravilu), ESP32 DevKit (izgubljena), Snemalnik Zoom H5
 //   (arhivirana), Multimeter Fluke 117 in Raspberry Pi 5 (izdani, zasedeni do vrnitve)
+import { randomInt, randomUUID } from 'node:crypto';
 import { expect } from '@playwright/test';
 
 export const GESLO = 'geslo123';
@@ -13,14 +14,14 @@ export const SKRBNIK = 'skrbnik@sposodimsi.si';
 
 // Unikatna oznaka, da test najde ravno svoje podatke (baza je skupna vsem testom)
 export function oznaka(predpona) {
-  return `${predpona} ${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+  return `${predpona} ${randomUUID().slice(0, 8)}`;
 }
 
 // Termin daleč v prihodnosti (naključen dan), da se odobreni termini testov ne prekrivajo.
 // Vrne vrednosti v obliki za <input type="datetime-local">: "YYYY-MM-DDTHH:mm".
 export function prihodnjiTermin() {
   const dan = new Date();
-  dan.setDate(dan.getDate() + 200 + Math.floor(Math.random() * 3000));
+  dan.setDate(dan.getDate() + 200 + randomInt(3000));
   const datum = dan.toLocaleDateString('sv-SE'); // YYYY-MM-DD v lokalnem času
   return { od: `${datum}T10:00`, do: `${datum}T12:00` };
 }

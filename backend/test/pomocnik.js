@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { pool } from '../src/db.js';
 
 const ustvarjeneKategorije = [];
@@ -10,7 +11,7 @@ export function cez(dni) {
 }
 
 export async function ustvariOpremo(status = 'na_voljo') {
-  const oznaka = 'TEST-' + Math.random().toString(36).slice(2, 10);
+  const oznaka = 'TEST-' + randomUUID().slice(0, 8);
   const kategorija = await pool.query(
     'INSERT INTO kategorija (naziv) VALUES ($1) RETURNING id',
     [oznaka]

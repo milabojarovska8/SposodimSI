@@ -1,11 +1,12 @@
 import 'dotenv/config'; // mora biti prvi, preden se ustvari bazen povezav
 import { test, after } from 'node:test';
 import assert from 'node:assert';
+import { randomUUID } from 'node:crypto';
 import { pool } from '../src/db.js';
 import { ustvariAgenta } from '../src/ustvari-agenta.js';
 import { prijava } from '../src/services/auth.js';
 
-const EMAIL = `agent-${Math.random().toString(36).slice(2, 8)}@test.si`;
+const EMAIL = `agent-${randomUUID().slice(0, 8)}@test.si`;
 
 after(async () => {
   await pool.query('DELETE FROM uporabnik WHERE email = $1', [EMAIL]);
