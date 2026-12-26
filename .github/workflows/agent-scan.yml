@@ -1,0 +1,87 @@
+name: Varnostni pregled konfiguracije agenta
+
+# Snyk Agent Scan pregleda veščine (SKILL.md) in konfiguracijo MCP glede vbrizgavanja navodil
+# (prompt injection), nevarnih navodil in skrivnosti. Zažene se samo ob pull requestu v main,
+# ki spremeni datoteke za konfiguracijo agenta.
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "**/SKILL.md"
+      - ".claude/skills/**"
+      - ".agents/skills/**"
+      - ".github/skills/**"
+      - ".mcp.json"
+      - ".github/mcp.json"
+      - "AGENTS.md"
+      - "CLAUDE.md"
+      - ".claude/settings.json"
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  agent-scan:
+    name: agent-scan
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v6
+
+      # Skenerju podamo konkretne datoteke in mape. Strežnikov MCP NE zaženemo: zastavice --ci ne
+      # uporabimo, ker zahteva --dangerously-run-mcp-servers. V neinteraktivnem zagonu (stdin zaprt)
+      # skener stdio strežnikov (npr. node mcp-server/src/index.js) ne zažene, zato koda iz PR med
+      # pregledom ne teče. Najdbe preštejemo iz izpisa JSON (scripts/agent-scan-povzetek.cjs).
+      - name: Snyk Agent Scan
+        id: pregled
+        env:
+          SNYK_TOKEN: ${{ secrets.SNYK_TOKEN }}
+        run: |
+          if [ -z "$SNYK_TOKEN" ]; then
+            echo "Manjka skrivnost SNYK_TOKEN" | tee agent-scan.txt
+            echo "izhod=manjka-zeton" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          set +e
+          uvx snyk-agent-scan@latest scan .mcp.json .claude/skills --json \
+            < /dev/null > agent-scan.json 2> agent-scan.txt
+          koda=$?
+          set -e
+          cat agent-scan.txt
+          echo "izhod=$koda" >> "$GITHUB_OUTPUT"
+
+      - name: Shrani rezultat pregleda
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: agent-scan
+          path: |
+            agent-scan.json
+            agent-scan.txt
+          retention-days: 14
+
+      - name: Rezultat kot komentar k PR
+        id: komentar
+        if: always()
+        uses: actions/github-script@v7
+        env:
+          IZHOD: ${{ steps.pregled.outputs.izhod }}
+        with:
+          script: |
+            const { objaviKomentar } = require('./.github/scripts/komentarji.cjs');
+            const { povzetekAgentScan } = require('./.github/scripts/agent-scan-povzetek.cjs');
+            const { telo, neuspeh } = povzetekAgentScan({
+              izhod: process.env.IZHOD,
+              datotekaJson: 'agent-scan.json',
+              datotekaLog: 'agent-scan.txt',
+            });
+            await objaviKomentar({ github, context, oznaka: 'sposodimsi-agent-scan', telo });
+            core.setOutput('neuspeh', String(neuspeh));
+
+      - name: Neuspeh ob najdbah
+        if: steps.komentar.outputs.neuspeh == 'true'
+        run: |
+          echo "Snyk Agent Scan je našel težave ali ni uspel (podrobnosti v komentarju k PR)."
+          exit 1

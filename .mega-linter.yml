@@ -1,0 +1,53 @@
+# MegaLinter – analiza kode ob pull requestu v main (job "megalinter" v .github/workflows/ci-cd.yml)
+# Dokumentacija: https://megalinter.io/9/configuration/
+
+# Samo ta preverjanja (vsa so obvezna – če katero pade, pade job in PR se ne sme združiti)
+ENABLE_LINTERS:
+  # Kakovost kode: ESLint za frontend (Vue) in backend (Node). Pravila za potencialne napake,
+  # vzdržljivost (kompleksnost, gnezdenje, neuporabljene spremenljivke) in bližnjice agentov
+  # so v eslint-pravila-agentov.mjs, ki ga uvozijo eslint.config.js posameznih paketov.
+  - JAVASCRIPT_ES
+  # Podvojena koda (prag in izločene mape v .jscpd.json)
+  - COPYPASTE_JSCPD
+  # Varnost kode: varnostna pravila Semgrep za JavaScript/Node + lastna pravila za bližnjice agentov
+  - REPOSITORY_SEMGREP
+  # Znane ranljivosti v odvisnostih (package-lock.json backenda, frontenda, mcp-server, e2e) in v Dockerfile
+  - REPOSITORY_TRIVY
+
+# Analiziraj samo kodo, ki je bila v PR spremenjena (velja za JAVASCRIPT_ES;
+# jscpd, Semgrep in Trivy po naravi pregledajo celoten repozitorij)
+VALIDATE_ALL_CODEBASE: false
+
+# Izločeno: nameščene odvisnosti, generirana koda in rezultati gradnje ter testov
+FILTER_REGEX_EXCLUDE: '(node_modules/|/dist/|/coverage/|backend/public/|test-results/|playwright-report/|megalinter-reports/|package-lock\.json)'
+
+# --- ESLint ---
+# Vsak paket ima svoj eslint.config.js (backend, frontend, mcp-server, e2e).
+# LINTER_DEFAULT: ESLint 10 za vsako datoteko sam najde najbližji eslint.config.js.
+JAVASCRIPT_ES_CONFIG_FILE: LINTER_DEFAULT
+JAVASCRIPT_ES_FILE_EXTENSIONS: [".js", ".vue"]
+
+# --- jscpd ---
+COPYPASTE_JSCPD_CONFIG_FILE: .jscpd.json
+
+# --- Semgrep ---
+# Varnostna pravila iz registra za naš sklad (JavaScript, Node.js/Express, skrivnosti v kodi)
+REPOSITORY_SEMGREP_RULESETS:
+  - p/javascript
+  - p/nodejsscan
+  - p/secrets
+# + lastna ciljna pravila (.semgrep/bliznjice-agentov.yml); --error: najdba = neuspeh
+REPOSITORY_SEMGREP_ARGUMENTS:
+  - --config
+  - .semgrep
+  - --error
+
+# --- Trivy ---
+REPOSITORY_TRIVY_CONFIG_FILE: trivy.yaml
+
+# --- Poročanje ---
+# Rezultati kot komentar k PR (potrebuje GITHUB_TOKEN in pravico pull-requests: write)
+GITHUB_COMMENT_REPORTER: true
+SHOW_ELAPSED_TIME: true
+FLAVOR_SUGGESTIONS: false
+PRINT_ALPACA: false

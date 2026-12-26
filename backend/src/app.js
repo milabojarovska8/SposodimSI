@@ -11,6 +11,7 @@ import authRouter from './routes/auth.js';
 import opremaRouter from './routes/oprema.js';
 import izposojeRouter from './routes/izposoje.js';
 import { niNajdeno, obdelajNapako } from './napake.js';
+import { randomBytes } from 'node:crypto';
 
 const app = express();
 const PgStore = connectPgSimple(session);
@@ -19,18 +20,29 @@ const PgStore = connectPgSimple(session);
 app.set('trust proxy', 1);
 
 app.use(helmet());
+// Skrivnost seje: v produkciji obvezna iz okolja; lokalno, če ni nastavljena, naključna
+// (seje se ob ponovnem zagonu izgubijo). V kodi ni nobene vgrajene skrivnosti.
+const PRODUKCIJA = process.env.NODE_ENV === 'production';
+function skrivnostSeje() {
+  if (process.env.SESSION_SECRET) return process.env.SESSION_SECRET;
+  if (PRODUKCIJA) throw new Error('V produkciji mora biti nastavljena spremenljivka SESSION_SECRET');
+  return randomBytes(32).toString('hex');
+}
+
 app.use(express.json());
 
 app.use(
   session({
     store: new PgStore({ pool, createTableIfMissing: true }),
-    secret: process.env.SESSION_SECRET || 'samo-za-razvoj',
+    secret: skrivnostSeje(),
     resave: false,
     saveUninitialized: false,
     cookie: {
       httpOnly: true,
       sameSite: 'lax',
       maxAge: 1000 * 60 * 60 * 8, // 8 ur
+      // V produkciji (HTTPS za posrednikom Render, trust proxy) samo prek HTTPS
+      secure: PRODUKCIJA ? 'auto' : false,
     },
   })
 );

@@ -56,18 +56,25 @@ Testni uporabniki (geslo `geslo123`): `admin@sposodimsi.si`, `skrbnik@sposodimsi
 
 ## CI/CD
 
-Cevovod GitHub Actions (`.github/workflows/ci-cd.yml`) se zažene ob vsakem pull requestu v `main` in ob vsakem pushu v `main`. Ima štiri faze:
+Cevovod GitHub Actions (`.github/workflows/ci-cd.yml`) se zažene ob vsakem pull requestu v `main` in ob vsakem pushu v `main`. Ima te faze:
 
 | Faza | Kaj naredi |
 | --- | --- |
 | **lint** | ESLint preveri slog in kakovost kode backenda in frontenda (`eslint.config.js` v obeh mapah). Ob napaki job pade. |
 | **build** | Zgradi frontend (`vite build`), namesti produkcijske odvisnosti backenda in oboje sestavi v paket aplikacije. Odvisnosti npm so v predpomnilniku (`actions/setup-node` s `cache: npm`). Zgrajeni frontend (`frontend-dist`) in paket aplikacije (`app-package`) se shranita kot artefakta. |
 | **test** | Zažene teste backenda (`node:test`) na pravi bazi PostgreSQL v storitvi GitHub Actions in teste frontenda (Vitest). Poročilo o pokritosti kode se shrani kot artefakt `coverage-report`. Če pade en sam test, pade cel cevovod. |
-| **deploy** | Samo ob pushu v `main` in samo, če so `lint`, `build` in `test` uspeli. Prenese paket iz joba `build` (aplikacije ne gradi znova), ga zapakira v Docker sliko, jo objavi v GitHub Container Registry in sproži namestitev na [Render](https://render.com). Uporablja okolje `production` s skrivnostjo `RENDER_DEPLOY_HOOK_URL`. |
+| **mcp-server** | ESLint in testi MCP strežnika (`mcp-server/`). |
+| **e2e** | Samo ob pull requestu. 5 E2E testov Playwright (`e2e/tests/`) v brskalniku Chromium proti backendu, ki streže zgrajeni frontend. Ob neuspehu se videoposnetek naloži kot artefakt `e2e-videoposnetki`; povzetek s povezavo do videa se doda kot komentar k PR. |
+| **megalinter** | Samo ob pull requestu. [MegaLinter](https://megalinter.io) (`.mega-linter.yml`): ESLint za spremenjeno kodo (skupna pravila v `eslint-pravila-agentov.mjs`), jscpd za podvojeno kodo (prag 3 %, `.jscpd.json`), Semgrep z varnostnimi pravili in lastnimi pravili za bližnjice agentov (`.semgrep/`) ter Trivy za znane ranljivosti v odvisnostih in Dockerfile (`trivy.yaml`). Rezultate doda kot komentar k PR. |
+| **deploy** | Samo ob pushu v `main` in samo, če so `lint`, `build`, `test` in `mcp-server` uspeli. Prenese paket iz joba `build` (aplikacije ne gradi znova), ga zapakira v Docker sliko, jo objavi v GitHub Container Registry in sproži namestitev na [Render](https://render.com). Uporablja okolje `production` s skrivnostjo `RENDER_DEPLOY_HOOK_URL`. |
 
 V produkciji en strežnik Express streže API in zgrajeni frontend na istem naslovu (ADR 0003), zato frontend kliče API na `/api` (nastavljivo z okoljsko spremenljivko `VITE_API_URL` ob gradnji). Ob zagonu skripta `backend/src/init-db.js` v prazni bazi ustvari tabele in testne podatke.
 
-Pull request v `main` je mogoče združiti šele, ko so preverjanja `lint`, `build` in `test` uspešna.
+Pull request v `main` je mogoče združiti šele, ko so obvezna preverjanja `lint`, `build`, `test`, `mcp-server`, `e2e` in `megalinter` uspešna (zaščita veje `main`).
+
+Ločen workflow `.github/workflows/agent-scan.yml` ob pull requestu, ki spremeni konfiguracijo agenta (`SKILL.md`, `.mcp.json`, `AGENTS.md` …), zažene **Snyk Agent Scan** brez zagona strežnikov MCP in rezultat doda kot komentar k PR. Potrebuje skrivnost `SNYK_TOKEN`.
+
+E2E teste lokalno zaženeš (baza mora teči): `cd frontend && npm run build`, nato `cd e2e && npm install && npx playwright install chromium && npm test`.
 
 ## Agentno programiranje
 

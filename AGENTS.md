@@ -23,6 +23,7 @@ Run everything from the folder shown. The database must be running before backen
 | Frontend build | `cd frontend && npm run build` |
 | MCP server install / lint / tests | `cd mcp-server && npm install && npm run lint && npm test` |
 | Create the agent's user account | `cd backend && npm run ustvari-agenta` (needs `SPOSODIMSI_AGENT_*` env vars) |
+| E2E tests (Playwright, DB running) | `cd frontend && npm run build`, then `cd e2e && npm install && npx playwright install chromium && npm test` |
 
 If almost all backend tests fail with `ECONNREFUSED` or "relation does not exist", the
 database is not running or empty: run `docker compose up -d` (a fresh volume loads `backend/db/*.sql`).
@@ -47,7 +48,9 @@ frontend/                Vue 3 + Vite + Bootstrap, no state library
 docs/                    concept, requirements, data model, user stories, ADRs
 docs/specs/NNN-<name>/   spec.md, plan.md, tasks.md for features built with an agent
 mcp-server/              our own MCP server: tools + resources that call the backend REST API
-.github/workflows/       CI/CD pipeline: lint, build, test, mcp-server, deploy to Render
+e2e/tests/               Playwright E2E tests of the main user flows (helpers + test data notes in pomocnik.js)
+eslint-pravila-agentov.mjs  shared ESLint rules (agent shortcuts, complexity) imported by every eslint.config.js
+.github/workflows/       ci-cd.yml (lint, build, test, mcp-server, e2e, megalinter, deploy), agent-scan.yml
 ```
 
 ## Documentation – read before you change things
@@ -83,6 +86,8 @@ mcp-server/              our own MCP server: tools + resources that call the bac
 - Tests: every new endpoint or rule gets a `node:test` test in `backend/test/`, every new
   frontend helper a Vitest test. Use `ustvariOpremo()` and `pocisti()` from `test/pomocnik.js`
   so tests clean up after themselves. Test users: 2 = skrbnik, 3 = clan, 4 = maja (clan).
+- Seed equipment: GoPro (v_popravilu), ESP32 (izgubljena), Zoom H5 (arhivirana), Multimeter and
+  Raspberry Pi (issued = busy until returned) can't be booked – don't use them in tests that request equipment.
 - Git: branch per change (`feat/…`, `fix/…`, `docs/…`, `chore/…`), conventional commits
   (`feat: …`, `test: …`), merge to `main` only through a pull request with a green pipeline.
 
@@ -90,6 +95,8 @@ mcp-server/              our own MCP server: tools + resources that call the bac
 
 1. Run lint **and** tests for every part you touched (`npm run lint`, `npm test`; frontend also `npm run build`).
 2. Fix all errors yourself; do not disable lint rules or skip/delete tests to make them pass.
+   The PR pipeline also runs E2E tests and MegaLinter (ESLint, jscpd ≤ 3 % duplication, Semgrep,
+   Trivy); empty `catch`, `throw new Error('Not implemented')` and `test.only`/`test.skip` fail it.
 3. Update docs if behaviour changed (user story status, ADR, README).
 4. Summarise what you changed and which commands you ran.
 
@@ -115,6 +122,7 @@ mcp-server/              our own MCP server: tools + resources that call the bac
 - `add-api-endpoint` – adding a REST endpoint (route + service + error codes + test).
 - `write-backend-test` – writing a backend test by our conventions.
 - `write-adr` – recording an architecture decision.
+- `check-spec-compliance` – reviewing a PR/commit against specs and ADRs; report in `docs/pregledi/`.
 
 ## MCP (`.mcp.json`)
 

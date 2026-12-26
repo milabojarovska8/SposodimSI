@@ -1,0 +1,26 @@
+{
+  "threshold": 3,
+  "minTokens": 50,
+  "minLines": 5,
+  "format": [
+    "javascript",
+    "vue"
+  ],
+  "absolute": true,
+  "gitignore": true,
+  "reporters": [
+    "console"
+  ],
+  "ignore": [
+    "**/node_modules/**",
+    "**/dist/**",
+    "**/coverage/**",
+    "**/backend/public/**",
+    "**/test-results/**",
+    "**/playwright-report/**",
+    "**/megalinter-reports/**",
+    "**/package-lock.json",
+    "**/*.md",
+    "**/.git/**"
+  ]
+}

@@ -13,3 +13,9 @@ backend/public/
 
 # osebne nastavitve agenta (ne v repozitorij)
 .claude/settings.local.json
+
+# E2E (Playwright) in MegaLinter – rezultati zagonov
+e2e/test-results/
+e2e/playwright-report/
+e2e/e2e-rezultati.json
+megalinter-reports/

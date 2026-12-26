@@ -1,0 +1,51 @@
+# Ciljna pravila Semgrep za pogoste bližnjice pri razvoju z agenti.
+# Zažene jih MegaLinter (REPOSITORY_SEMGREP) skupaj z varnostnimi pravili iz registra.
+rules:
+  - id: prazen-catch
+    message: >-
+      Prazen catch "pogoltne" napako. Napako obravnavaj, zapiši ali jo vrzi naprej.
+    severity: ERROR
+    languages: [javascript]
+    pattern-either:
+      - pattern: |
+          try { ... } catch ($NAPAKA) {}
+      - pattern: |
+          try { ... } catch {}
+    metadata:
+      category: correctness
+      vir: bliznjice-agentov
+
+  - id: nedokoncana-implementacija
+    message: >-
+      Nedokončana implementacija ("$SPOROCILO"). Dokončaj kodo, preden jo združiš v main.
+    severity: ERROR
+    languages: [javascript]
+    patterns:
+      - pattern: throw new $NAPAKA($SPOROCILO)
+      - metavariable-regex:
+          metavariable: $SPOROCILO
+          regex: (?i).*(not (yet )?implemented|nedokon|todo).*
+    metadata:
+      category: correctness
+      vir: bliznjice-agentov
+
+  - id: izlocen-test
+    message: >-
+      Test je izločen ali osamljen (only/skip/todo). Tak test se ne izvede ali prepreči izvajanje ostalih.
+    severity: ERROR
+    languages: [javascript]
+    pattern-either:
+      - pattern: $T.only(...)
+      - pattern: $T.skip(...)
+      - pattern: $T.todo(...)
+      - pattern: "test($IME, {..., only: true, ...}, ...)"
+      - pattern: "test($IME, {..., skip: true, ...}, ...)"
+    paths:
+      include:
+        - "**/test/**"
+        - "**/tests/**"
+        - "**/*.test.js"
+        - "**/*.spec.js"
+    metadata:
+      category: correctness
+      vir: bliznjice-agentov
