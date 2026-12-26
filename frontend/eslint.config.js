@@ -1,3 +1,4 @@
+import { pravilaAgentov } from '../eslint-pravila-agentov.mjs'
 import js from '@eslint/js'
 import pluginVue from 'eslint-plugin-vue'
 import globals from 'globals'
@@ -22,6 +23,7 @@ export default [
       'vue/singleline-html-element-content-newline': 'off',
       'vue/multiline-html-element-content-newline': 'off',
       'vue/html-self-closing': 'off',
+      ...pravilaAgentov,
     },
   },
 ]

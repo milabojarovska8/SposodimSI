@@ -1,3 +1,4 @@
+import { pravilaAgentov } from '../eslint-pravila-agentov.mjs';
 import js from '@eslint/js';
 import globals from 'globals';
 
@@ -12,6 +13,7 @@ export default [
     },
     rules: {
       'no-unused-vars': ['error', { argsIgnorePattern: '^_', ignoreRestSiblings: true }],
+      ...pravilaAgentov,
     },
   },
 ];

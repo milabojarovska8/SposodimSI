@@ -1,0 +1,12 @@
+# Semgrep: datoteke, ki jih ne pregledujemo.
+# Lasten seznam nadomesti privzetega, ki izpusti tudi mape test/ in tests/ –
+# te želimo pregledati, da najdemo izločene teste (test.only / test.skip).
+node_modules/
+dist/
+coverage/
+backend/public/
+test-results/
+playwright-report/
+megalinter-reports/
+*.min.js
+package-lock.json

@@ -182,6 +182,155 @@ jobs:
       - name: Testi
         run: npm test
 
+  # 3c. E2E testi (Playwright) – samo ob pull requestu v main.
+  #     Backend streže zgrajeni frontend; ob neuspehu se videoposnetek naloži kot artefakt
+  #     in poveže v komentarju k PR.
+  e2e:
+    name: e2e
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_USER: sposodimsi
+          POSTGRES_PASSWORD: sposodimsi
+          POSTGRES_DB: sposodimsi
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U sposodimsi"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgres://sposodimsi:sposodimsi@localhost:5432/sposodimsi
+      SESSION_SECRET: samo-za-e2e-teste
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: |
+            backend/package-lock.json
+            frontend/package-lock.json
+            e2e/package-lock.json
+
+      - name: Namestitev backenda in priprava baze
+        working-directory: backend
+        run: |
+          npm ci
+          node src/init-db.js
+
+      - name: Gradnja frontenda
+        working-directory: frontend
+        run: |
+          npm ci
+          npm run build
+
+      - name: Namestitev Playwright in brskalnika Chromium
+        working-directory: e2e
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+
+      - name: E2E testi
+        id: e2e
+        working-directory: e2e
+        run: npx playwright test
+
+      - name: Shrani videoposnetke neuspelih testov
+        id: video
+        if: failure() && steps.e2e.outcome == 'failure'
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-videoposnetki
+          path: e2e/test-results/
+          retention-days: 14
+
+      - name: Shrani poročilo Playwright
+        id: porocilo
+        if: always() && steps.e2e.outcome != 'skipped'
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-porocilo
+          path: e2e/playwright-report/
+          retention-days: 14
+
+      - name: Rezultat kot komentar k PR
+        if: always() && steps.e2e.outcome != 'skipped'
+        uses: actions/github-script@v7
+        env:
+          IZID: ${{ steps.e2e.outcome }}
+          VIDEO_URL: ${{ steps.video.outputs.artifact-url }}
+          POROCILO_URL: ${{ steps.porocilo.outputs.artifact-url }}
+        with:
+          script: |
+            const { objaviKomentar, e2ePovzetek } = require('./.github/scripts/komentarji.cjs');
+            const telo = e2ePovzetek({
+              datotekaJson: 'e2e/e2e-rezultati.json',
+              izid: process.env.IZID,
+              videoUrl: process.env.VIDEO_URL,
+              porociloUrl: process.env.POROCILO_URL,
+              zagonUrl: `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`,
+            });
+            await objaviKomentar({ github, context, oznaka: 'sposodimsi-e2e', telo });
+
+  # 3d. Analiza kode z MegaLinter (nastavitve v .mega-linter.yml) – samo ob pull requestu v main.
+  #     ESLint, jscpd (podvojena koda), Semgrep (varnost + bližnjice agentov), Trivy (ranljivosti).
+  #     Rezultate MegaLinter sam doda kot komentar k PR.
+  megalinter:
+    name: megalinter
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
+      issues: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # celotna zgodovina, da MegaLinter ugotovi, katere datoteke so se v PR spremenile
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: |
+            backend/package-lock.json
+            frontend/package-lock.json
+            mcp-server/package-lock.json
+            e2e/package-lock.json
+
+      # eslint.config.js paketov uvozijo vtičnike (eslint-plugin-vue, globals …) iz node_modules
+      - name: Namestitev odvisnosti za ESLint
+        run: |
+          for paket in backend frontend mcp-server e2e; do
+            (cd "$paket" && npm ci --ignore-scripts)
+          done
+
+      - name: MegaLinter
+        uses: oxsecurity/megalinter@v9
+        env:
+          VALIDATE_ALL_CODEBASE: false
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Shrani poročila MegaLinter
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: megalinter-porocila
+          path: |
+            megalinter-reports
+            mega-linter.log
+          retention-days: 14
+
   # 4. Namestitev v produkcijo: samo ob pushu v main in samo, če so lint, build, test in mcp-server uspeli.
   #    Uporabi paket aplikacije iz joba "build" (aplikacije ne gradi znova), ga zapakira v
   #    Docker sliko, jo objavi v GitHub Container Registry in sproži namestitev na Renderju.

@@ -1,0 +1,13 @@
+# Trivy (MegaLinter REPOSITORY_TRIVY): znane ranljivosti v odvisnostih in napačne nastavitve (Dockerfile)
+# Preverjanje pade pri ranljivostih resnosti HIGH ali CRITICAL, za katere obstaja popravek.
+severity:
+  - HIGH
+  - CRITICAL
+exit-code: 1
+scan:
+  skip-dirs:
+    - "**/node_modules"
+    - frontend/dist
+    - backend/public
+vulnerability:
+  ignore-unfixed: true

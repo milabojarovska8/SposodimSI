@@ -1,3 +1,4 @@
+import { pravilaAgentov } from '../eslint-pravila-agentov.mjs';
 import js from '@eslint/js';
 import globals from 'globals';
 
@@ -16,6 +17,7 @@ export default [
       eqeqeq: ['error', 'always'],
       'prefer-const': 'error',
       'no-var': 'error',
+      ...pravilaAgentov,
     },
   },
 ];
