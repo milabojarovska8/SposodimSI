@@ -1,9 +1,13 @@
 name: CI/CD
 
-# Cevovod se zažene ob vsakem pull requestu v main in ob vsakem pushu v main.
+# Cevovod se zažene ob vsakem pull requestu v main, v Merge Queue (merge_group) in ob pushu v main.
+# merge_group: Merge Queue pred združitvijo testira PR skupaj z zadnjim main in vsemi PR-ji pred njim
+# v vrsti; obvezni preverjanji (lint, build, test, mcp-server, e2e) morata uspeti tudi tam.
 on:
   pull_request:
     branches: [main]
+  merge_group:
+    types: [checks_requested]
   push:
     branches: [main]
 
@@ -182,12 +186,18 @@ jobs:
       - name: Testi
         run: npm test
 
-  # 3c. E2E testi (Playwright) – samo ob pull requestu v main.
+      # Skripte zanke agenta (pravila združevanja, omejitev popravkov) – čiste funkcije, brez odvisnosti
+      - name: Testi skript v .github/scripts
+        working-directory: .
+        run: node --test .github/scripts/test/*.test.cjs
+
+  # 3c. E2E testi (Playwright) – ob pull requestu v main in v Merge Queue.
   #     Backend streže zgrajeni frontend; ob neuspehu se videoposnetek naloži kot artefakt
   #     in poveže v komentarju k PR.
   e2e:
     name: e2e
-    if: github.event_name == 'pull_request'
+    # ob PR-ju in v Merge Queue (testira združeno kodo); ob pushu v main ni potreben
+    if: github.event_name != 'push'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -263,7 +273,7 @@ jobs:
           retention-days: 14
 
       - name: Rezultat kot komentar k PR
-        if: always() && steps.e2e.outcome != 'skipped'
+        if: always() && steps.e2e.outcome != 'skipped' && github.event_name == 'pull_request'
         uses: actions/github-script@v7
         env:
           IZID: ${{ steps.e2e.outcome }}
@@ -282,6 +292,8 @@ jobs:
             await objaviKomentar({ github, context, oznaka: 'sposodimsi-e2e', telo });
 
   # 3d. Analiza kode z MegaLinter (nastavitve v .mega-linter.yml) – samo ob pull requestu v main.
+  #     V Merge Queue se job preskoči (preskočen obvezni job GitHub šteje kot uspešen), ker
+  #     MegaLinter pregleda le spremenjene datoteke PR-ja, ki jih je preveril že na PR-ju.
   #     ESLint, jscpd (podvojena koda), Semgrep (varnost + bližnjice agentov), Trivy (ranljivosti).
   #     Rezultate MegaLinter sam doda kot komentar k PR.
   megalinter:

@@ -50,7 +50,9 @@ docs/specs/NNN-<name>/   spec.md, plan.md, tasks.md for features built with an a
 mcp-server/              our own MCP server: tools + resources that call the backend REST API
 e2e/tests/               Playwright E2E tests of the main user flows (helpers + test data notes in pomocnik.js)
 eslint-pravila-agentov.mjs  shared ESLint rules (agent shortcuts, complexity) imported by every eslint.config.js
-.github/workflows/       ci-cd.yml (lint, build, test, mcp-server, e2e, megalinter, deploy), agent-scan.yml
+.github/workflows/       ci-cd.yml (lint, build, test, mcp-server, e2e, megalinter, deploy), agent-scan.yml,
+                         pullfrog.yml (agent), pravila-zdruzevanja.yml + zanka-popravkov.yml (merge rules, fix limit)
+.github/scripts/         logic of the workflows above, tested with `node --test .github/scripts/test/*.test.cjs`
 ```
 
 ## Documentation – read before you change things
@@ -91,6 +93,71 @@ eslint-pravila-agentov.mjs  shared ESLint rules (agent shortcuts, complexity) im
 - Git: branch per change (`feat/…`, `fix/…`, `docs/…`, `chore/…`), conventional commits
   (`feat: …`, `test: …`), merge to `main` only through a pull request with a green pipeline.
 
+## Working on a GitHub issue (Pullfrog loop)
+
+When you are started from an issue (someone wrote `@pullfrog` on it), or you fix your own PR
+after CI or a review, follow these rules. **First read the issue's type and labels** (`get_issue`).
+
+### 1. Decide the approach from type + size
+
+| Issue | What you do before coding | What you check after the change |
+|---|---|---|
+| **Bug**, `size:small` | Reproduce or locate the cause. Change as little as possible, only the files the bug needs. | A test that fails without the fix, lint + tests of the touched part. |
+| **Task**, `size:small` | Do only what the issue asks, no refactoring around it. | Lint + tests of the touched part. |
+| **Bug/Task**, `size:large` | Write a short plan **as a comment on the issue**: cause/goal, files you will change, risks, **list of checks** you will run after the change. Then implement step by step. | Every check from your plan, plus all tests of the touched parts. |
+| **Feature**, `size:small` | Create `docs/specs/NNN-<name>/spec.md` (goal, acceptance criteria) and a short `tasks.md`. | Each acceptance criterion is covered by a test. |
+| **Feature**, `size:large` | Create `docs/specs/NNN-<name>/` with `spec.md` (user story, acceptance criteria, API, edge cases), `plan.md` (backend/frontend/DB changes, ADRs that apply, test plan) and `tasks.md` (checklist T1…Tn). Commit the spec first, then implement task by task and tick them off. | Every acceptance criterion has a backend and/or frontend test; E2E if a main flow changed; docs updated (user story status). |
+
+- `NNN` = next free number in `docs/specs/` (001, 002 … already exist). Follow the existing specs as examples.
+- If the issue has **no type or no size label**, or both `size:small` and `size:large`, do not guess:
+  comment on the issue asking for it and stop.
+- If the issue asks for something that needs a file from "Do not change without explicit
+  confirmation" below, do the rest, explain it in the PR and add the label `needs-human` to the PR.
+
+### 2. Open the pull request
+
+- Branch `fix/<issue-number>-<short-name>` for Bug, `feat/…` for Feature, `chore/…` for Task.
+- The PR body **must** contain `Closes #<issue-number>` (the merge rules read the issue from it),
+  then sections: **Type and size**, **What changed**, **How it was checked** (commands you ran and the result),
+  and for large changes a link to the plan comment or spec.
+- Never merge, approve or enable auto-merge yourself. Merging is decided by the merge rules
+  (`.github/workflows/pravila-zdruzevanja.yml`): small Bug/Task with a clean review merge
+  automatically, everything else waits for a human.
+
+### 3. Fixing after CI or review – at most 3 attempts
+
+- The reviewer is a separate Pullfrog review run (reviewer role, different model; its verdict is the
+  `pullfrog-approval` check). Fix only findings that are real; if you disagree, reply to the comment
+  with the reason instead of changing code.
+- **One fix attempt = one commit** with the message `fix(review): …` or `fix(ci): …`, pushed after the PR was opened.
+- Before you start a fix, count the commits pushed after the PR was opened. If there are already **3**,
+  do not change anything: add the label `needs-human` to the PR and comment what is still wrong.
+  The workflow `zanka-popravkov.yml` also adds the label automatically.
+- If the PR **or** the issue has the label `needs-human`, do no more work on it. A human takes over.
+- Never make a test pass by deleting/skipping it, loosening an assertion or disabling a lint rule.
+
+### 4. When you are the reviewer (Pullfrog review run)
+
+You review a PR you did **not** write in this run. Judge it as a strict but fair reviewer:
+your verdict decides whether a small Bug/Task merges automatically. Mark as blocking (P0/P1) only real problems:
+
+1. The PR does not solve the linked issue (`Closes #N`) or changes unrelated things.
+2. It breaks a rule from *Conventions* above (route/service split, no `PATCH`, `ApiNapaka` format,
+   404 → 403 → 409 order, `FOR UPDATE` in `vTransakciji`, role checks with `zahtevajVlogo`).
+3. Security: SQL without parameters, missing role check, secrets in code, reading `.env`.
+4. Missing or weakened tests: new endpoint/rule without a `node:test` test, new frontend helper without
+   a Vitest test, deleted/skipped tests or loosened assertions.
+5. For a Feature: missing `docs/specs/NNN-…/` or code that does not meet its acceptance criteria.
+
+Do not block on formatting (ESLint handles it), Slovene names without diacritics (our convention) or
+"could also be done differently" suggestions; put those in the non-blocking list.
+
+### 5. Environment in GitHub Actions
+
+The runner has Docker: start the database with `docker compose up -d` in the repo root and wait
+until `docker compose exec db pg_isready -U sposodimsi` succeeds, then `cd backend && cp .env.example .env && npm ci`
+before backend tests. Use `npm ci` (not `npm install`) everywhere so lock files stay unchanged.
+
 ## Before you finish a change
 
 1. Run lint **and** tests for every part you touched (`npm run lint`, `npm test`; frontend also `npm run build`).
@@ -102,7 +169,9 @@ eslint-pravila-agentov.mjs  shared ESLint rules (agent shortcuts, complexity) im
 
 ## Do not change without explicit confirmation from the user
 
-- `.github/workflows/**` – CI/CD pipeline and deploy.
+- `.github/**` – CI/CD pipeline, deploy, merge rules and the agent loop (`pullfrog.yml`, `pravila-zdruzevanja.yml`).
+- `AGENTS.md`, `CLAUDE.md`, `package.json` / `package-lock.json` (new dependencies), ESLint/MegaLinter/Semgrep/Trivy config.
+  Changing any of these always requires a human approval before merge.
 - `backend/db/*.sql` – schema, seed and triggers (production DB is created from them).
 - `deploy/`, `compose.yml`, `.claude/settings.json`, `.mcp.json` – environment and agent config.
 - `.env`, any secrets or keys – never read, print or commit them. Use `.env.example` for variable names.

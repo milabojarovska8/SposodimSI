@@ -1,0 +1,53 @@
+name: Omejitev popravkov agenta
+
+# Po vsakem pushu agenta, pregledu ali končanem CI/CD prešteje poskuse popravka na PR-ju agenta.
+# Po 3 neuspešnih poskusih doda oznako needs-human (agent se ustavi, nadaljuje človek).
+# Logika in testi: .github/scripts/zanka-popravkov.cjs, .github/scripts/test/
+on:
+  # pull_request_target: workflow in skripte se vedno vzamejo iz main, ne iz PR-ja,
+  # zato agent s svojim PR-jem ne more spremeniti pravil, ki ga presojajo. Koda PR-ja se ne zažene.
+  pull_request_target:
+    branches: [main]
+    types: [synchronize]
+  pull_request_review:
+    types: [submitted]
+  workflow_run:
+    workflows: [CI/CD]
+    types: [completed]
+  # odločitev ločenega pregledovalca (Pullfrog) – "pullfrog-approval"
+  check_run:
+    types: [completed]
+
+permissions:
+  contents: read
+  pull-requests: write
+  issues: write
+  statuses: write
+  actions: read
+
+jobs:
+  omejitev:
+    name: omejitev
+    # samo PR-ji agenta (Pullfrog) in zagoni CI/CD za pull request
+    if: >-
+      (github.event_name == 'pull_request_target' || github.event_name == 'pull_request_review')
+      && startsWith(github.event.pull_request.user.login, 'pullfrog')
+      || (github.event_name == 'workflow_run' && github.event.workflow_run.event == 'pull_request')
+      || (github.event_name == 'check_run' && github.event.check_run.name == 'pullfrog-approval')
+    runs-on: ubuntu-latest
+    concurrency:
+      group: zanka-${{ github.event.pull_request.number || github.event.workflow_run.head_sha || github.event.check_run.head_sha }}
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          sparse-checkout: .github/scripts
+
+      - name: Preštej poskuse in po potrebi predaj človeku
+        uses: actions/github-script@v7
+        with:
+          github-token: ${{ secrets.ZANKA_TOKEN || github.token }}
+          script: |
+            const { preveriOmejitev } = require('./.github/scripts/zanka-popravkov.cjs');
+            await preveriOmejitev({ github, context, core });
