@@ -22,7 +22,8 @@ VALIDATE_ALL_CODEBASE: false
 FILTER_REGEX_EXCLUDE: '(node_modules/|/dist/|/coverage/|backend/public/|test-results/|playwright-report/|megalinter-reports/|package-lock\.json)'
 
 # --- ESLint ---
-# Vsak paket ima svoj eslint.config.js (backend, frontend, mcp-server, e2e).
+# Vsak paket ima svoj eslint.config.js (backend, frontend, mcp-server, e2e). Korenski eslint.config.js
+# je potreben samo zato, da MegaLinter linter vklopi.
 # LINTER_DEFAULT: ESLint 10 za vsako datoteko sam najde najbližji eslint.config.js.
 JAVASCRIPT_ES_CONFIG_FILE: LINTER_DEFAULT
 JAVASCRIPT_ES_FILE_EXTENSIONS: [".js", ".vue"]
@@ -40,9 +41,7 @@ REPOSITORY_SEMGREP_RULESETS:
   - p/nodejsscan
   - p/secrets
   - .semgrep
-# --error: vsaka najdba pomeni neuspeh preverjanja
-REPOSITORY_SEMGREP_ARGUMENTS:
-  - --error
+# (MegaLinter sam doda --error, zato vsaka najdba pomeni neuspeh – ne podvajaj ga v ARGUMENTS)
 
 # --- Trivy ---
 REPOSITORY_TRIVY_CONFIG_FILE: trivy.yaml
